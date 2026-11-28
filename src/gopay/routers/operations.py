@@ -39,7 +39,6 @@ def creer_transfert(
     return TransfertOut.model_validate(idem.executer(f"transferts:{wallet.id}", cle, data, action))
 
 
-
 @router.post("/retraits", status_code=201)
 def retirer(data: RetraitIn, service: Service, agent: AgentOuAdmin) -> RetraitOut:
     transfert = service.retirer(data.code_retrait, data.beneficiaire_tel)
@@ -66,9 +65,7 @@ def creer_transfert_diaspora(
             transfert=TransfertOut.model_validate(transfert),
         )
 
-    return TransfertDiasporaOut.model_validate(
-        idem.executer(f"transferts-diaspora:{wallet.id}", cle, data, action)
-    )
+    return TransfertDiasporaOut.model_validate(idem.executer(f"transferts-diaspora:{wallet.id}", cle, data, action))
 
 
 @router.post("/paiements", status_code=201)

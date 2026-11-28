@@ -44,6 +44,7 @@ class Transaction:
     reference: str | None = None
     cree_le: datetime = field(default_factory=maintenant)
 
+
 @dataclass
 class Utilisateur:
     """Un compte qui se connecte à l'API (TD4). Ce n'est pas un client de Go Pay."""

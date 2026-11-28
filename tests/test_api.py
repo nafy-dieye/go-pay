@@ -21,9 +21,9 @@ from gopay.idempotence import StockIdempotence
 from gopay.main import app
 from gopay.models import Utilisateur
 from gopay.repository import MemoireRepository
+from gopay.securite import DUREE_ACCESS, creer_jeton
 from gopay.services import GoPayService, calculer_frais
 from gopay.webhooks import signer, verifier
-from gopay.securite import DUREE_ACCESS, creer_jeton
 
 TEL_AWA = "+221770000001"
 TEL_MODOU = "+221780000002"
@@ -67,6 +67,7 @@ class FauxEnvoyeur:
     def envoyer(self, url: str, secret: str, evenement: dict[str, object]) -> bool:
         self.envois.append((url, secret, evenement))
         return True
+
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
@@ -292,6 +293,8 @@ def test_historique_dates_inversees(client: TestClient) -> None:
     awa = ouvrir(client, "Awa", TEL_AWA)
     r = client.get(f"/v1/wallets/{awa}/transactions", params={"du": "2026-12-31", "au": "2026-01-01"})
     assert r.status_code == 422
+
+
 # ---------- TD3 partie A : GraphQL ----------
 def test_graphql_dataloader_une_seule_lecture() -> None:
     repo = MemoireRepository()

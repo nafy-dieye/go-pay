@@ -66,7 +66,6 @@ class MemoireRepository:
     def utilisateur(self, login: str) -> Utilisateur | None:
         return self.utilisateurs.get(login)
 
-
     def wallet(self, wallet_id: int) -> Wallet | None:
         return self.wallets.get(wallet_id)
 

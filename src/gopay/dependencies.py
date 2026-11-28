@@ -21,10 +21,11 @@ _repo = MemoireRepository(latence=0.005)  # 5 ms, comme une vraie base de donné
 _idempotence = StockIdempotence()
 _change = ClientChange("http://127.0.0.1:8001")
 _antifraude = ClientFraude(os.environ.get("GOPAY_FRAUDE_ADRESSE", "localhost:50051"))
-_envoyeur = EnvoyeurWebhooks() 
+_envoyeur = EnvoyeurWebhooks()
 
 if os.environ.get("GOPAY_MDP_DEMO"):  # TD4 : comptes de démonstration, seulement si la variable existe
     creer_comptes_demo(_repo, os.environ["GOPAY_MDP_DEMO"])
+
 
 def get_repository() -> MemoireRepository:
     return _repo
@@ -41,13 +42,13 @@ def get_service(
     return GoPayService(repo, antifraude)
 
 
-
 def get_idempotence() -> StockIdempotence:
     return _idempotence
 
 
 def get_change() -> ClientChange:
     return _change
+
 
 def get_envoyeur() -> EnvoyeurWebhooks:
     return _envoyeur

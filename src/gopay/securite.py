@@ -5,10 +5,15 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from gopay.repository import MemoireRepository
+
 import jwt
 from pwdlib import PasswordHash
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+from gopay.errors import NonAuthentifie
 from gopay.models import Utilisateur
+from gopay.repository import MemoireRepository
 
 # La clé qui signe les jetons : 32 octets aléatoires au moins, lue dans l'environnement.
 # Sans variable, on en tire une au hasard : pratique en développement, mais les jetons
@@ -19,7 +24,7 @@ DUREE_ACCESS = timedelta(minutes=15)
 DUREE_REFRESH = timedelta(days=7)
 
 hacheur = PasswordHash.recommended()  # Argon2id
-
+limiteur = Limiter(key_func=get_remote_address, headers_enabled=True)
 # Une empreinte calculée une fois : on la vérifie quand le login n'existe pas,
 # pour que la réponse prenne le même temps qu'avec un mauvais mot de passe.
 _EMPREINTE_LEURRE = hacheur.hash(secrets.token_urlsafe(16))
@@ -41,6 +46,7 @@ def authentifier(repo: MemoireRepository, login: str, mot_de_passe: str) -> Util
     if nouvelle_empreinte is not None:  # paramètres Argon2 durcis depuis : on met l'empreinte à jour
         utilisateur.empreinte = nouvelle_empreinte
     return utilisateur
+
 
 def creer_jeton(utilisateur: Utilisateur, type_: str, duree: timedelta) -> tuple[str, str]:
     """Renvoie (jeton, jti). type_ vaut "access" ou "refresh"."""
@@ -83,6 +89,7 @@ def decoder(repo: MemoireRepository, jeton: str, type_attendu: str) -> tuple[Uti
         raise NonAuthentifie("Jeton révoqué.")
     return utilisateur, claims
 
+
 def renouveler(repo: MemoireRepository, refresh: str) -> dict[str, str]:
     """Rotation : un refresh token ne sert qu'une fois. S'il revient, on suppose un vol."""
     utilisateur, claims = decoder(repo, refresh, "refresh")
@@ -99,6 +106,7 @@ def renouveler(repo: MemoireRepository, refresh: str) -> dict[str, str]:
 def revoquer_access(repo: MemoireRepository, claims: dict[str, Any]) -> None:
     """Déconnexion : le jti est refusé jusqu'à son expiration naturelle."""
     repo.access_revoques[claims["jti"]] = int(claims["exp"])
+
 
 COMPTES_DEMO = {"fatou": "admin", "awa": "agent", "moussa": "agent", "ibrahima": "analyste"}
 

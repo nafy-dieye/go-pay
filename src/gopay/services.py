@@ -169,6 +169,7 @@ class GoPayService:
             return self.repo.ajouter_transaction(
                 client, "paiement_envoye", montant, Decimal("0"), reference=f"marchand:{marchand.id}"
             )
+
     # ----- Webhooks des marchands (R15) -----
     def configurer_webhook(self, marchand_id: int, url: str) -> str:
         """Enregistre l'adresse du marchand et lui remet un secret, affiché une seule fois."""

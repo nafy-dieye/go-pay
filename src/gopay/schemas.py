@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator,HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, computed_field, field_validator
 
 # Types réutilisables
 Telephone = Annotated[str, Field(pattern=r"^\+2217[05678]\d{7}$", examples=["+221770000000"])]
@@ -39,7 +39,7 @@ class WalletOut(BaseModel):
     nom: str
     telephone: str
     type: str
-    region: str 
+    region: str
     solde: Decimal
     cree_le: datetime
 
@@ -135,7 +135,8 @@ class TransactionOut(BaseModel):
 class PageTransactions(BaseModel):
     items: list[TransactionOut]
     next_cursor: int | None
-    
+
+
 # ---------- Webhooks des marchands ----------
 class WebhookIn(BaseModel):
     url: HttpUrl
@@ -146,16 +147,19 @@ class WebhookOut(BaseModel):
     url: str
     secret: str
 
+
 # ---------- TD4 : comptes et jetons ----------
 class JetonsOut(BaseModel):
     access_token: str
     refresh_token: str
     token_type: Literal["bearer"] = "bearer"
 
+
 class RefreshIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     refresh_token: str
+
 
 class UtilisateurIn(BaseModel):
     model_config = ConfigDict(extra="forbid")  # un champ inconnu donne 422 : pas de mass assignment
