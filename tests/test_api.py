@@ -23,6 +23,7 @@ from gopay.models import Utilisateur
 from gopay.repository import MemoireRepository
 from gopay.services import GoPayService, calculer_frais
 from gopay.webhooks import signer, verifier
+from gopay.securite import DUREE_ACCESS, creer_jeton
 
 TEL_AWA = "+221770000001"
 TEL_MODOU = "+221780000002"
@@ -346,7 +347,10 @@ def test_vrai_serveur_grpc() -> None:
 # ---------- TD3 partie C : temps réel et webhooks (R14, R15) ----------
 def test_agent_prevenu_sans_code_de_retrait(client: TestClient) -> None:
     awa = ouvrir(client, "Awa", TEL_AWA, depot=20000)
-    with client.websocket_connect("/ws/agents/7") as ws:
+    repo = app.dependency_overrides[get_repository]()
+    agent = repo.creer_utilisateur("agent-test", "", "agent")  # TD4 : le canal exige un jeton d'agent
+    jeton, _ = creer_jeton(agent, "access", DUREE_ACCESS)
+    with client.websocket_connect(f"/ws/agents/{agent.id}?token={jeton}") as ws:
         client.post("/v1/transferts", json={"beneficiaire_tel": TEL_MODOU, "montant": 5000}, headers=entetes(awa))
         message = ws.receive_json()
     assert message["type"] == "transfert"

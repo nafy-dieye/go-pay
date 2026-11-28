@@ -70,6 +70,13 @@ class MemoireRepository:
     def wallet(self, wallet_id: int) -> Wallet | None:
         return self.wallets.get(wallet_id)
 
+    def wallet_de(self, agent_id: int, wallet_id: int) -> Wallet | None:
+        """Le wallet wallet_id, seulement s'il est rattaché à cet agent (TD4, correction BOLA)."""
+        wallet = self.wallets.get(wallet_id)
+        if wallet is None or wallet.agent_id != agent_id:
+            return None
+        return wallet
+
     def wallet_par_telephone(self, telephone: str) -> Wallet | None:
         for wallet in self.wallets.values():
             if wallet.telephone == telephone:

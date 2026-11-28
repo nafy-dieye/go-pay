@@ -1,11 +1,19 @@
 """Partie C : les agents en WebSocket (R14)."""
 
-from typing import Any
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import StreamingResponse
+
+from gopay.dependencies import AgentOuAdmin, get_repository
+from gopay.errors import GoPayError, RessourceIntrouvable
+from gopay.repository import MemoireRepository
+from gopay.securite import decoder
 
 router = APIRouter(tags=["Temps réel"])
-
 
 
 class GestionnaireAgents:
@@ -32,11 +40,51 @@ agents = GestionnaireAgents()
 
 
 @router.websocket("/ws/agents/{agent_id}")
-async def canal_agent(ws: WebSocket, agent_id: int) -> None:
+async def canal_agent(
+    ws: WebSocket,
+    agent_id: int,
+    repo: Annotated[MemoireRepository, Depends(get_repository)],
+    token: Annotated[str, Query()] = "",
+) -> None:
+    # TD4 : un navigateur ne peut pas ajouter d'en-tête Authorization à un WebSocket :
+    # le jeton arrive dans l'URL (?token=...). On vérifie AVANT d'accepter la connexion.
+    try:
+        utilisateur, _ = decoder(repo, token, "access")
+    except GoPayError:
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    if utilisateur.role != "agent" or utilisateur.id != agent_id:  # BOLA : seulement son propre canal
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
     await agents.connecter(agent_id, ws)
     try:
         while True:
-            message = await ws.receive_json()  # l'agent peut répondre : accusé de réception
+            message = await ws.receive_json()
             await ws.send_json({"type": "accuse", "recu": message})
     except WebSocketDisconnect:
         agents.deconnecter(agent_id, ws)
+
+
+@router.get("/v1/transferts/{transfert_id}/suivi")
+async def suivre(
+    transfert_id: int, repo: Annotated[MemoireRepository, Depends(get_repository)], utilisateur: AgentOuAdmin
+) -> StreamingResponse:
+    transfert = repo.transferts.get(transfert_id)
+    # TD4 : un agent ne suit que les transferts envoyés depuis l'un de ses wallets
+    autorise = transfert is not None and (
+        utilisateur.role == "admin" or repo.wallet_de(utilisateur.id, transfert.expediteur_id) is not None
+    )
+    if not autorise:
+        raise RessourceIntrouvable(f"Aucun transfert avec l'identifiant {transfert_id}.")
+    return StreamingResponse(evenements(repo, transfert_id), media_type="text/event-stream")
+
+
+async def evenements(repo: MemoireRepository, transfert_id: int) -> AsyncIterator[str]:
+    while True:
+        transfert = repo.transferts.get(transfert_id)
+        if transfert is None:
+            return
+        yield f"data: {json.dumps({'statut': transfert.statut})}\n\n"
+        if transfert.statut == "retire":
+            return
+        await asyncio.sleep(0.1)
