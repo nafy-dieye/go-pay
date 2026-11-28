@@ -56,6 +56,10 @@ class ServiceIndisponible(GoPayError):
     status, code, titre = 503, "service-indisponible", "Service indisponible"
 
 
+class FichierTropVolumineux(GoPayError):
+    status, code, titre = 413, "fichier-trop-volumineux", "Fichier trop volumineux"
+
+
 class LoginDejaUtilise(GoPayError):
     status, code, titre = 409, "login-deja-utilise", "Login déjà utilisé"
 

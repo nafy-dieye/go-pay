@@ -4,13 +4,15 @@ import os
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from fastapi.security import OAuth2PasswordBearer
 
 from gopay.change import ClientChange
-from gopay.errors import AccesRefuse, NonAuthentifie
+from gopay.errors import AccesRefuse, NonAuthentifie, ServiceIndisponible
 from gopay.fraude.client import ClientFraude
 from gopay.idempotence import StockIdempotence
+from gopay.jobs import StockJobs
+from gopay.ml import ModeleFraude
 from gopay.models import Utilisateur, Wallet
 from gopay.repository import MemoireRepository
 from gopay.securite import creer_comptes_demo, decoder
@@ -22,6 +24,7 @@ _idempotence = StockIdempotence()
 _change = ClientChange("http://127.0.0.1:8001")
 _antifraude = ClientFraude(os.environ.get("GOPAY_FRAUDE_ADRESSE", "localhost:50051"))
 _envoyeur = EnvoyeurWebhooks()
+_jobs = StockJobs()  # TD5
 
 if os.environ.get("GOPAY_MDP_DEMO"):  # TD4 : comptes de démonstration, seulement si la variable existe
     creer_comptes_demo(_repo, os.environ["GOPAY_MDP_DEMO"])
@@ -107,3 +110,22 @@ def wallet_courant(service: Service, utilisateur: AgentOuAdmin, x_wallet_id: Ann
 
 
 WalletCourant = Annotated[Wallet, Depends(wallet_courant)]
+
+
+# ---------- TD5 : le modèle et les jobs ----------
+def get_modele(request: Request) -> ModeleFraude:
+    """Le modèle chargé par lifespan. S'il manque, les routes de prédiction répondent 503."""
+    modele: ModeleFraude | None = getattr(request.app.state, "modele", None)
+    if modele is None:
+        raise ServiceIndisponible("Le modèle de fraude n'est pas chargé : lancez entrainer.py, puis redémarrez l'API.")
+    return modele
+
+
+Modele = Annotated[ModeleFraude, Depends(get_modele)]
+
+
+def get_jobs() -> StockJobs:
+    return _jobs
+
+
+Jobs = Annotated[StockJobs, Depends(get_jobs)]
