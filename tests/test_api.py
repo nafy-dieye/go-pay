@@ -12,17 +12,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 import marchand_demo
-from gopay.dependencies import get_antifraude, get_change, get_envoyeur, get_idempotence, get_repository
-from gopay.errors import ServiceIndisponible
+from gopay.dependencies import get_antifraude, get_change, get_envoyeur, get_idempotence, get_repository, jeton_courant
+from gopay.errors import OperationInterdite, ServiceIndisponible
 from gopay.fraude.client import ClientFraude, Verdict
 from gopay.fraude.serveur import demarrer
 from gopay.graphql_api import Contexte, schema
 from gopay.idempotence import StockIdempotence
 from gopay.main import app
+from gopay.models import Utilisateur
 from gopay.repository import MemoireRepository
 from gopay.services import GoPayService, calculer_frais
 from gopay.webhooks import signer, verifier
-
 
 TEL_AWA = "+221770000001"
 TEL_MODOU = "+221780000002"
@@ -42,27 +42,19 @@ class FauxChange:
 
 
 class FauxAntiFraude:
-    def __init__(self, bloquer: bool = False, en_panne: bool = False) -> None:
-        self.bloquer = bloquer
+    """Bloque à partir de 1 000 000 FCFA ; peut simuler une panne."""
+
+    def __init__(self, en_panne: bool = False, bloquer: bool = False) -> None:
         self.en_panne = en_panne
+        self.bloquer = bloquer
         self.appels: list[tuple[int, int, str, str]] = []
 
     def evaluer(self, wallet_id: int, montant: int, beneficiaire_tel: str, region: str) -> Verdict:
         self.appels.append((wallet_id, montant, beneficiaire_tel, region))
         if self.en_panne:
-            raise ServiceIndisponible("FraudCheck indisponible (test).")
-        return Verdict(score=0.99, bloquer=self.bloquer, raison="test")
-
-class FauxAntiFraude:
-    """Bloque à partir de 1 000 000 FCFA ; peut simuler une panne."""
-
-    def __init__(self, en_panne: bool = False) -> None:
-        self.en_panne = en_panne
-
-    def evaluer(self, wallet_id: int, montant: int, beneficiaire_tel: str, region: str) -> Verdict:
-        if self.en_panne:
             raise ServiceIndisponible("FraudCheck injoignable (test).")
-        return Verdict(score=0.9 if montant >= 1_000_000 else 0.1, bloquer=montant >= 1_000_000, raison="test")
+        bloquer = self.bloquer or montant >= 1_000_000
+        return Verdict(score=0.9 if bloquer else 0.1, bloquer=bloquer, raison="test")
 
 
 class FauxEnvoyeur:
@@ -85,6 +77,10 @@ def client() -> Iterator[TestClient]:
     app.dependency_overrides[get_change] = lambda: FauxChange()
     app.dependency_overrides[get_antifraude] = lambda: FauxAntiFraude()
     app.dependency_overrides[get_envoyeur] = lambda: FauxEnvoyeur()
+    app.dependency_overrides[jeton_courant] = lambda: (
+        Utilisateur(id=1, login="test-admin", empreinte="", role="admin"),
+        {},
+    )
     yield TestClient(app)
     app.dependency_overrides.clear()
 

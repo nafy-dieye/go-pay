@@ -145,3 +145,32 @@ class WebhookOut(BaseModel):
     marchand_id: int
     url: str
     secret: str
+
+# ---------- TD4 : comptes et jetons ----------
+class JetonsOut(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+class RefreshIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str
+
+class UtilisateurIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # un champ inconnu donne 422 : pas de mass assignment
+
+    login: str = Field(min_length=3, max_length=30, pattern=r"^[a-z0-9_.-]+$")
+    mot_de_passe: str = Field(min_length=12, max_length=128)
+    role: Literal["agent", "analyste", "admin"]
+
+
+class UtilisateurOut(BaseModel):
+    """Ce que l'API montre d'un compte : jamais l'empreinte du mot de passe."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    login: str
+    role: str
+    actif: bool

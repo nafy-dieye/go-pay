@@ -1,11 +1,16 @@
 """Les routes des opérations : transferts, retraits, paiements."""
 
+import asyncio
+import json
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks
+from fastapi.responses import StreamingResponse
 
-from gopay.dependencies import Change, CleIdempotence,Envoyeur, Idempotence, Service, WalletCourant
+from gopay.dependencies import AgentOuAdmin, Change, CleIdempotence, Envoyeur, Idempotence, Service, WalletCourant
+from gopay.errors import RessourceIntrouvable
 from gopay.schemas import (
     PaiementIn,
     RetraitIn,
@@ -16,7 +21,8 @@ from gopay.schemas import (
     TransfertIn,
     TransfertOut,
 )
-from gopay.temps_reel import agents 
+from gopay.temps_reel import agents
+
 router = APIRouter(prefix="/v1", tags=["Opérations"])
 
 
@@ -40,9 +46,25 @@ def creer_transfert(
 
 
 @router.post("/retraits", status_code=201)
-def retirer(data: RetraitIn, service: Service) -> RetraitOut:
+def retirer(data: RetraitIn, service: Service, agent: AgentOuAdmin) -> RetraitOut:
     transfert = service.retirer(data.code_retrait, data.beneficiaire_tel)
     return RetraitOut(transfert_id=transfert.id, montant=transfert.montant, statut="retire")
+
+
+@router.get("/transferts/{transfert_id}/suivi")
+async def suivre_transfert(transfert_id: int, service: Service) -> StreamingResponse:
+    transfert = service.repo.transferts.get(transfert_id)
+    if transfert is None:
+        raise RessourceIntrouvable(f"Aucun transfert avec l'identifiant {transfert_id}.")
+
+    async def evenements() -> AsyncIterator[str]:
+        while True:
+            yield f"data: {json.dumps({'statut': transfert.statut})}\n\n"
+            if transfert.statut == "retire":
+                break
+            await asyncio.sleep(0.1)
+
+    return StreamingResponse(evenements(), media_type="text/event-stream")
 
 
 @router.post("/transferts-diaspora", status_code=201)

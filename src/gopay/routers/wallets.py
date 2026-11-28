@@ -5,25 +5,26 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from gopay.dependencies import Service
+from gopay.dependencies import AgentOuAdmin, Service
 from gopay.schemas import DepotIn, PageTransactions, TransactionOut, WalletIn, WalletOut
 
 router = APIRouter(prefix="/v1/wallets", tags=["Wallets"])
 
 
 @router.post("", status_code=201)
-def ouvrir_wallet(data: WalletIn, service: Service) -> WalletOut:
-    wallet = service.ouvrir_wallet(data.nom, data.telephone, data.type, data.region)
+def ouvrir_wallet(data: WalletIn, service: Service, utilisateur: AgentOuAdmin) -> WalletOut:
+    agent_id = utilisateur.id if utilisateur.role == "agent" else None  # le wallet est rattaché à l'agent
+    wallet = service.ouvrir_wallet(data.nom, data.telephone, data.type, data.region, agent_id)
     return WalletOut.model_validate(wallet)
 
 
 @router.get("/{wallet_id}")
-def lire_wallet(wallet_id: int, service: Service) -> WalletOut:
+def lire_wallet(wallet_id: int, service: Service, utilisateur: AgentOuAdmin) -> WalletOut:
     return WalletOut.model_validate(service.lire_wallet(wallet_id))
 
 
 @router.post("/{wallet_id}/depots", status_code=201)
-def deposer(wallet_id: int, data: DepotIn, service: Service) -> TransactionOut:
+def deposer(wallet_id: int, data: DepotIn, service: Service, utilisateur: AgentOuAdmin) -> TransactionOut:
     return TransactionOut.model_validate(service.deposer(wallet_id, data.montant))
 
 
@@ -31,6 +32,7 @@ def deposer(wallet_id: int, data: DepotIn, service: Service) -> TransactionOut:
 def historique(
     wallet_id: int,
     service: Service,
+    utilisateur: AgentOuAdmin,
     cursor: int | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     type: Literal["depot", "transfert", "transfert_diaspora", "paiement_envoye", "paiement_recu"] | None = None,

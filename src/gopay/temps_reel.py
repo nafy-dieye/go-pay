@@ -7,6 +7,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 router = APIRouter(tags=["Temps réel"])
 
 
+
 class GestionnaireAgents:
     """Garde les connexions WebSocket ouvertes des agents."""
 

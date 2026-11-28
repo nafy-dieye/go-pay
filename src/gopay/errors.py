@@ -16,6 +16,7 @@ class GoPayError(Exception):
     status = 400
     code = "erreur"
     titre = "Erreur"
+    entetes: dict[str, str] = {}
 
     def __init__(self, detail: str, **extras: object) -> None:
         super().__init__(detail)
@@ -61,8 +62,32 @@ class TraitementEnCours(GoPayError):
 class ServiceIndisponible(GoPayError):
     status, code, titre = 503, "service-indisponible", "Service indisponible"
 
+class LoginDejaUtilise(GoPayError):
+    status, code, titre = 409, "login-deja-utilise", "Login déjà utilisé"
 
-def probleme(request: Request, status: int, code: str, titre: str, detail: str, **extras: object) -> JSONResponse:
+
+class TropDeRequetes(GoPayError):
+    status, code, titre = 429, "trop-de-requetes", "Trop de requêtes"
+
+
+class NonAuthentifie(GoPayError):
+    status, code, titre = 401, "non-authentifie", "Authentification requise"
+    entetes = {"WWW-Authenticate": "Bearer"}  # exigé par la norme HTTP pour un 401
+
+
+class AccesRefuse(GoPayError):
+    status, code, titre = 403, "acces-refuse", "Accès refusé"
+
+
+def probleme(
+    request: Request,
+    status: int,
+    code: str,
+    titre: str,
+    detail: str,
+    entetes: dict[str, str] | None = None,
+    **extras: object,
+) -> JSONResponse:
     corps = {
         "type": BASE_TYPE + code,
         "title": titre,
@@ -75,13 +100,14 @@ def probleme(request: Request, status: int, code: str, titre: str, detail: str, 
         jsonable_encoder(corps, custom_encoder={Decimal: str}),
         status_code=status,
         media_type="application/problem+json",
+        headers=entetes,
     )
 
 
 def installer_gestionnaires(app: FastAPI) -> None:
     @app.exception_handler(GoPayError)
     async def erreur_metier(request: Request, exc: GoPayError) -> JSONResponse:
-        return probleme(request, exc.status, exc.code, exc.titre, exc.detail, **exc.extras)
+        return probleme(request, exc.status, exc.code, exc.titre, exc.detail, exc.entetes or None, **exc.extras)
 
     @app.exception_handler(RequestValidationError)
     async def erreur_validation(request: Request, exc: RequestValidationError) -> JSONResponse:

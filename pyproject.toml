@@ -12,8 +12,13 @@ dependencies = [
     "grpcio>=1.85.3",
     "grpcio-tools>=1.85.3",
     "httpx>=0.28.1",
+    "pwdlib[argon2]>=0.4.2",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.34",
+    "slowapi>=0.1.10",
     "strawberry-graphql>=0.341.2",
     "tenacity>=9.2.1",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [build-system]

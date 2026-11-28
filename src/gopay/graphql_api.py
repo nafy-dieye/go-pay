@@ -11,7 +11,7 @@ from strawberry.dataloader import DataLoader
 from strawberry.fastapi import BaseContext, GraphQLRouter
 
 from gopay import models
-from gopay.dependencies import get_repository
+from gopay.dependencies import AnalysteOuAdmin, get_repository
 from gopay.repository import MemoireRepository
 
 LIMITE_MAX = 100
@@ -82,8 +82,8 @@ class Query:
         return [Transaction.depuis(t) for t in items[: min(limite, LIMITE_MAX)]]
 
 
-def get_contexte(repo: Annotated[MemoireRepository, Depends(get_repository)]) -> Contexte:
-    return Contexte(repo)  # le même repository que l'API REST
+def get_contexte(repo: Annotated[MemoireRepository, Depends(get_repository)], analyste: AnalysteOuAdmin) -> Contexte:
+    return Contexte(repo)  # le même repository que l'API REST ; TD4 : analyste ou admin seulement
 
 
 schema = strawberry.Schema(query=Query)
